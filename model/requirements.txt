@@ -1,5 +1,29 @@
-# AI-OMB Model Requirements
+# AI-OMB NFS Model — Python Requirements
 torch>=1.10
 tensorflow>=2.10
 numpy>=1.21
 scikit-learn>=1.0
+
+# ─── Linux system packages required for data collection ───────────────────────
+# Install with:
+#   sudo apt-get install -y nfs-common nfs-kernel-server nfswatch nfs-utils
+#   sudo apt-get install -y linux-tools-common linux-tools-$(uname -r)   # nfsiostat
+#   sudo apt-get install -y iproute2 procps coreutils
+#
+# Commands used by model/collect_data.py:
+#
+#   /proc/self/mountstats  – NFS per-mount I/O counters, RTT, retransmits
+#                            (kernel virtual file, always present on Linux)
+#   /proc/net/rpc/nfs      – Global NFS client RPC call/retry counters
+#                            (kernel virtual file, present when nfs-common loaded)
+#   /proc/net/tcp          – Active TCP connection table (NFS port 2049 = 0x0801)
+#   /proc/self/mountinfo   – Active mount point metadata
+#   df -T --block-size=1M  – Per-mount capacity/usage  [coreutils]
+#   nfsiostat <N> 1        – Delta-based per-mount I/O rates  [nfs-utils / nfswatch]
+#   /run/mrepod/model.sock – mbroker daemon UNIX socket (live VAE scores)
+#
+# Verify availability:
+#   cat /proc/self/mountstats | head -20
+#   cat /proc/net/rpc/nfs
+#   nfsiostat 1 1
+#   ls -la /run/mrepod/model.sock

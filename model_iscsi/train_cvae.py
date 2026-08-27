@@ -21,10 +21,23 @@ def train_cvae(
     epochs: int = 100,
     batch_size: int = 128,
     save_dir: str = ".",
+    data_dir: str | None = None,
 ) -> None:
-    """Train the Conditional VAE on synthetic iSCSI telemetry."""
-    log.info("Generating training data...")
-    telemetry, conditions, labels = generate_cvae_training_data(num_samples=50_000)
+    """Train the Conditional VAE on iSCSI telemetry.
+
+    Args:
+        data_dir: Directory containing ``cvae_telemetry.npz`` produced by
+                  ``collect_data.py``.  When provided, real Linux-collected
+                  data is used instead of synthetic generation.
+    """
+    npz_path = os.path.join(data_dir, "cvae_telemetry.npz") if data_dir else None
+    if npz_path and os.path.exists(npz_path):
+        log.info("Loading CVAE data from %s", npz_path)
+        d = np.load(npz_path)
+        telemetry, conditions, labels = d["telemetry"], d["conditions"], d["labels"]
+    else:
+        log.info("Generating synthetic CVAE training data...")
+        telemetry, conditions, labels = generate_cvae_training_data(num_samples=50_000)
 
     # Use only normal samples for training (unsupervised anomaly detection)
     normal_mask = labels == 0
@@ -82,5 +95,7 @@ if __name__ == "__main__":
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--save-dir", default=".")
+    parser.add_argument("--data-dir", default=None,
+                        help="Directory with cvae_telemetry.npz from collect_data.py")
     args = parser.parse_args()
-    train_cvae(args.epochs, args.batch_size, args.save_dir)
+    train_cvae(args.epochs, args.batch_size, args.save_dir, args.data_dir)

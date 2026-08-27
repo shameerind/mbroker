@@ -13,13 +13,24 @@ from model.config import VAE_THRESHOLD_FILE, VAE_WEIGHTS_FILE
 from model.vae import fit_threshold, is_anomalous, reconstruction_errors, train_vae_model
 
 
-def main() -> None:
+def main(data_dir: str | None = None) -> None:
     print("=" * 60)
     print("NFS VAE Anomaly Detector — Training & Evaluation")
     print("=" * 60)
 
-    # Training data (replace with real NFS telemetry)
-    x_train = np.random.rand(5000, 11).astype(np.float32)
+    # Load real collected data if available, else use synthetic
+    import os
+    npz_path = os.path.join(data_dir, "nfs_vae_telemetry.npz") if data_dir else None
+    if npz_path and os.path.exists(npz_path):
+        print(f"Loading VAE data from {npz_path}")
+        d = np.load(npz_path)
+        # Train only on normal samples (unsupervised)
+        normal_mask = d["labels"] == 0
+        x_train = d["telemetry"][normal_mask]
+        print(f"Loaded {len(x_train)} normal samples from collected data")
+    else:
+        print("No collected data — generating synthetic NFS telemetry")
+        x_train = np.random.rand(5000, 11).astype(np.float32)
 
     # Train
     print("\nTraining VAE...")
@@ -48,5 +59,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import argparse as _ap
+    _p = _ap.ArgumentParser(description="Train NFS VAE anomaly detector")
+    _p.add_argument("--data-dir", default=None,
+                    help="Directory with nfs_vae_telemetry.npz from collect_data.py")
+    _args = _p.parse_args()
+    main(data_dir=_args.data_dir)
 

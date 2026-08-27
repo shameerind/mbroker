@@ -22,18 +22,40 @@ log = logging.getLogger(__name__)
 def train_gat(
     num_episodes: int = 5000,
     save_dir: str = ".",
+    data_dir: str | None = None,
 ) -> None:
-    """Train the GAT router on simulated topology scenarios."""
+    """Train the GAT router on topology scenarios.
+
+    Args:
+        data_dir: Directory containing ``gat_topology.npz`` produced by
+                  ``collect_data.py``.  When provided, real Linux-collected
+                  snapshots are cycled through; once exhausted they wrap around.
+    """
     model = TopologyGAT()
     optimizer = optim.Adam(model.parameters(), lr=1e-3)
 
     edge_index, num_nodes = build_topology_graph()
 
+    # Pre-load collected snapshots if available
+    npz_path = os.path.join(data_dir, "gat_topology.npz") if data_dir else None
+    real_nodes = real_edges = None
+    if npz_path and os.path.exists(npz_path):
+        log.info("Loading GAT topology data from %s", npz_path)
+        d = np.load(npz_path)
+        real_nodes = d["node_features"]   # (N_snapshots, num_nodes, 12)
+        real_edges = d["edge_features"]   # (N_snapshots, num_edges, 4)
+        log.info("  %d snapshots available", len(real_nodes))
+
     best_loss = float("inf")
 
     for episode in range(num_episodes):
-        # Generate random topology state
-        node_features, edge_features = generate_topology_features()
+        # Use real snapshot (cycling) or generate synthetic
+        if real_nodes is not None:
+            idx = episode % len(real_nodes)
+            node_features = real_nodes[idx]
+            edge_features = real_edges[idx]
+        else:
+            node_features, edge_features = generate_topology_features()
 
         x = torch.tensor(node_features, dtype=torch.float32)
         edge_attr = torch.tensor(edge_features, dtype=torch.float32)
@@ -87,5 +109,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train GAT Router")
     parser.add_argument("--episodes", type=int, default=5000)
     parser.add_argument("--save-dir", default=".")
+    parser.add_argument("--data-dir", default=None,
+                        help="Directory with gat_topology.npz from collect_data.py")
     args = parser.parse_args()
-    train_gat(args.episodes, args.save_dir)
+    train_gat(args.episodes, args.save_dir, args.data_dir)

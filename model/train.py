@@ -10,6 +10,8 @@ Usage:
 
 from __future__ import annotations
 
+import os
+
 import numpy as np
 import torch
 import torch.nn as nn
@@ -98,8 +100,14 @@ def validate(
 # ─── Main ─────────────────────────────────────────────────────────────────────
 
 
-def main() -> None:
-    """Train the LSTM-Transformer predictor."""
+def main(data_dir: str | None = None) -> None:
+    """Train the LSTM-Transformer predictor.
+
+    Args:
+        data_dir: Directory containing ``nfs_predictor_windows.npz`` produced
+                  by ``collect_data.py``.  When provided, real Linux-collected
+                  windows are used; otherwise random data is generated.
+    """
 
     # Hyperparameters
     input_dim = PREDICTOR_INPUT_DIM
@@ -113,10 +121,18 @@ def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}")
 
-    # ── Load data (replace with real mount log sequences) ──
-    N = 5000
-    X = np.random.randn(N, seq_len, input_dim).astype(np.float32)
-    y = np.random.randint(0, 2, (N, num_outputs)).astype(np.float32)
+    # ── Load data ──────────────────────────────────────────────────────────────
+    npz_path = os.path.join(data_dir, "nfs_predictor_windows.npz") if data_dir else None
+    if npz_path and os.path.exists(npz_path):
+        print(f"Loading predictor data from {npz_path}")
+        d = np.load(npz_path)
+        X, y = d["X"], d["y"]
+        print(f"Loaded {len(X)} windows from collected data")
+    else:
+        print("No collected data found — generating synthetic windows")
+        N = 5000
+        X = np.random.randn(N, seq_len, input_dim).astype(np.float32)
+        y = np.random.randint(0, 2, (N, num_outputs)).astype(np.float32)
 
     # ── Train/Val split ──
     X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.15, random_state=42)
@@ -154,5 +170,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import argparse as _ap
+    _p = _ap.ArgumentParser(description="Train LSTM-Transformer mount predictor")
+    _p.add_argument("--data-dir", default=None,
+                    help="Directory with nfs_predictor_windows.npz from collect_data.py")
+    _args = _p.parse_args()
+    main(data_dir=_args.data_dir)
 

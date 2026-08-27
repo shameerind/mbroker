@@ -11,8 +11,17 @@ from model.config import DQN_WEIGHTS_FILE
 from model.dqn import MountLifecycleEnv, get_action_name, select_action, train_dqn
 
 
-def main() -> None:
+def main(data_dir: str | None = None) -> None:
+    import os, numpy as np
     env = MountLifecycleEnv()
+
+    # Seed environment initial state from collected data if available
+    npz_path = os.path.join(data_dir, "nfs_dqn_experiences.npz") if data_dir else None
+    if npz_path and os.path.exists(npz_path):
+        print(f"Pre-seeding DQN replay buffer from {npz_path}")
+        d = np.load(npz_path)
+        env._collected_states = d["states"]   # MountLifecycleEnv.step() can draw from these
+        print(f"  {len(d['states'])} real state transitions available")
 
     print("=" * 60)
     print("DQN Mount Lifecycle Policy Optimizer")
@@ -38,5 +47,10 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import argparse as _ap
+    _p = _ap.ArgumentParser(description="Train DQN mount lifecycle optimizer")
+    _p.add_argument("--data-dir", default=None,
+                    help="Directory with nfs_dqn_experiences.npz from collect_data.py")
+    _args = _p.parse_args()
+    main(data_dir=_args.data_dir)
 

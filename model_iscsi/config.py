@@ -116,6 +116,101 @@ NODE_TYPES = [
     "overlay_sandbox",
 ]
 
+# Per-node-type 12-dimensional feature definitions.
+# Each node type uses the same vector length but different semantics.
+# Indices correspond to GAT_NODE_FEATURE_DIM = 12.
+GAT_NODE_FEATURES_BY_TYPE: dict = {
+    "iscsi_target": [
+        "read_iops",            # 0 – normalized read IOPS
+        "write_iops",           # 1 – normalized write IOPS
+        "read_latency",         # 2 – read latency (higher = worse)
+        "write_latency",        # 3 – write latency
+        "throughput",           # 4 – normalized throughput
+        "scsi_errors",          # 5 – SCSI error rate (higher = worse)
+        "queue_depth",          # 6 – queue depth utilization
+        "active_paths",         # 7 – fraction of multipath paths active
+        "path_failures",        # 8 – path failure rate
+        "utilization",          # 9 – overall utilization
+        "timeout_rate",         # 10 – session timeout rate
+        "connection_health",    # 11 – health score [0=failed, 1=healthy]
+    ],
+    "mount_pod": [
+        "mount_latency",        # 0 – NFS/iSCSI mount latency
+        "mount_failures",       # 1 – mount failure rate
+        "active_mounts",        # 2 – normalized active mount count
+        "io_latency",           # 3 – I/O latency through mount
+        "io_errors",            # 4 – I/O error rate
+        "cpu_usage",            # 5 – CPU utilization
+        "memory_usage",         # 6 – memory utilization
+        "connection_pool_util", # 7 – connection pool utilization
+        "queue_depth",          # 8 – I/O queue depth
+        "cache_hit_ratio",      # 9 – read cache hit ratio
+        "session_state",        # 10 – iSCSI session state (0=failed, 1=ok)
+        "health_score",         # 11 – composite health score
+    ],
+    "shared_volume": [
+        "read_iops",            # 0
+        "write_iops",           # 1
+        "read_throughput",      # 2
+        "write_throughput",     # 3
+        "io_latency",           # 4
+        "capacity_used",        # 5 – fraction of capacity used
+        "io_errors",            # 6
+        "queue_depth",          # 7
+        "snapshot_overhead",    # 8
+        "lun_ready",            # 9 – fraction of LUNs ready
+        "multipath_active",     # 10
+        "health_score",         # 11
+    ],
+    "compute_pod": [
+        "cpu_usage",            # 0
+        "memory_usage",         # 1
+        "io_wait",              # 2 – % time in I/O wait
+        "sandbox_count",        # 3 – normalized active sandbox count
+        "copy_up_pending",      # 4 – normalized copy-up queue depth
+        "copy_up_rate",         # 5 – copy-up throughput
+        "copy_up_failures",     # 6 – copy-up failure rate
+        "upper_layer_usage",    # 7 – OverlayFS upper layer fill %
+        "whiteout_count",       # 8 – normalized whiteout count
+        "eperm_rate",           # 9 – EPERM rate from override_uid
+        "sandbox_latency",      # 10 – sandbox creation latency
+        "health_score",         # 11
+    ],
+    "overlay_sandbox": [
+        "creation_latency",     # 0 – sandbox creation time
+        "io_latency",           # 1 – overlay I/O latency
+        "copy_up_overhead",     # 2 – copy-up cost fraction
+        "upper_layer_usage",    # 3 – upper layer fill %
+        "lower_layer_reads",    # 4 – fraction reads hitting lower layer
+        "eperm_rate",           # 5 – EPERM events per second
+        "selinux_denials",      # 6 – SELinux denial rate
+        "metadata_ops",         # 7 – metadata op rate
+        "whiteout_overhead",    # 8 – whiteout processing cost
+        "memory_pressure",      # 9
+        "cpu_io_wait",          # 10
+        "health_score",         # 11
+    ],
+}
+
+# Edge feature definitions (shared across all edge types).
+# 4-dimensional: [network_latency, connection_count, bandwidth, dependency_strength]
+GAT_EDGE_FEATURE_NAMES = [
+    "network_latency",      # 0 – normalized round-trip latency
+    "connection_count",     # 1 – normalized active connections
+    "bandwidth",            # 2 – normalized available bandwidth
+    "dependency_strength",  # 3 – strength of dependency (1.0 = hard dependency)
+]
+
+# Cascade failure propagation weights between adjacent node types.
+# Used during synthetic training-data generation to propagate upstream
+# health degradation realistically through the topology.
+GAT_CASCADE_WEIGHTS = {
+    ("iscsi_target", "mount_pod"):    0.80,  # iSCSI degradation → mount pod
+    ("mount_pod", "shared_volume"):   0.65,
+    ("shared_volume", "compute_pod"): 0.58,
+    ("compute_pod", "overlay_sandbox"): 0.72,
+}
+
 # ─── World Model (Dreamer-style) ─────────────────────────────────────────────
 WM_STATE_DIM = 30               # Deterministic state size
 WM_STOCHASTIC_DIM = 20          # Stochastic state size

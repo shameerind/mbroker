@@ -1,4 +1,44 @@
+# AI-OMB iSCSI/OverlayFS Model — Python Requirements
 torch>=2.0
 tensorflow>=2.12
 numpy>=1.21
 scikit-learn>=1.0
+
+# ─── Linux system packages required for data collection ───────────────────────
+# Install with:
+#   sudo apt-get install -y open-iscsi multipath-tools
+#   sudo apt-get install -y cgroup-tools libcgroup-dev
+#   sudo apt-get install -y iproute2 procps util-linux coreutils
+#
+# Commands and kernel interfaces used by model_iscsi/collect_data.py:
+#
+#   /proc/diskstats              – Block device I/O counters (IOPS, sectors,
+#                                  latency ms, queue depth)  [always present]
+#   /proc/self/mountinfo         – Active mount metadata (overlayfs options,
+#                                  upperdir=, lowerdir=, workdir=)  [always present]
+#   /sys/class/iscsi_session/    – Per-session state (LOGGED_IN / FAILED),
+#                                  interface name  [open-iscsi kmod]
+#   /sys/class/iscsi_host/       – Multipath active path count  [open-iscsi]
+#   /sys/fs/cgroup/cpu.stat      – CPU usage in microseconds  [cgroup v2]
+#   /sys/fs/cgroup/memory.current – Current memory bytes  [cgroup v2]
+#   /sys/fs/cgroup/memory.max    – Memory limit  [cgroup v2]
+#   /sys/fs/cgroup/memory.pressure – PSI memory pressure  [cgroup v2 + PSI]
+#   iscsiadm -m session -P 3    – Rich iSCSI session detail  [open-iscsi]
+#   find <upperdir> -type c     – Whiteout file count in overlayfs upper layer
+#                                  [findutils, requires mount access]
+#   df -T --block-size=1M       – Filesystem capacity stats  [coreutils]
+#   /run/mrepod/iscsi-model.sock – mbroker iSCSI sidecar UNIX socket
+#
+# Verify availability:
+#   iscsiadm -m session 2>/dev/null || echo "no iSCSI sessions"
+#   ls /sys/class/iscsi_session/ 2>/dev/null || echo "no iscsi_session sysfs"
+#   cat /proc/diskstats | grep sd
+#   cat /sys/fs/cgroup/memory.current 2>/dev/null || echo "cgroup v2 not available"
+#   grep overlay /proc/self/mountinfo | head -3
+#
+# Enable cgroup v2 (if not already):
+#   # In /etc/default/grub add: GRUB_CMDLINE_LINUX="systemd.unified_cgroup_hierarchy=1"
+#   sudo update-grub && sudo reboot
+#
+# Enable PSI (Pressure Stall Information):
+#   echo 1 | sudo tee /proc/sys/kernel/sched_psi_enabled

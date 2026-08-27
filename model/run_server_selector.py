@@ -13,8 +13,21 @@ from model.config import SELECTOR_NUM_POLICIES, SELECTOR_NUM_SERVERS, SELECTOR_W
 from model.server_selector import NFSServerEnv, train_server_selector
 
 
-def main() -> None:
+def main(data_dir: str | None = None) -> None:
+    import os, numpy as np
     env = NFSServerEnv(num_servers=SELECTOR_NUM_SERVERS, num_policies=SELECTOR_NUM_POLICIES)
+
+    # Pre-seed env health/load from collected selector states if available
+    npz_path = os.path.join(data_dir, "nfs_selector_states.npz") if data_dir else None
+    if npz_path and os.path.exists(npz_path):
+        print(f"Pre-loading selector states from {npz_path}")
+        d = np.load(npz_path)
+        # Seed initial server health/load from first collected snapshot
+        first = d["states"][0]
+        env.health_scores = first[:SELECTOR_NUM_SERVERS]
+        env.server_load   = first[SELECTOR_NUM_SERVERS:2*SELECTOR_NUM_SERVERS]
+        env.connections   = first[2*SELECTOR_NUM_SERVERS:3*SELECTOR_NUM_SERVERS] * 100
+        print(f"  {len(d['states'])} real selector snapshots loaded")
 
     print("=" * 60)
     print("NFS Server Selector — DQN Training")
@@ -64,4 +77,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    import argparse as _ap
+    _p = _ap.ArgumentParser(description="Train NFS server selector")
+    _p.add_argument("--data-dir", default=None,
+                    help="Directory with nfs_selector_states.npz from collect_data.py")
+    _args = _p.parse_args()
+    main(data_dir=_args.data_dir)

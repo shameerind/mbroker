@@ -12,6 +12,26 @@ PREDICTOR_NUM_LAYERS = 2
 PREDICTOR_DIM_FEEDFORWARD = 256
 PREDICTOR_WEIGHTS_FILE = "best_model.pt"
 
+# 16-dimensional feature vector for the LSTM predictor (mapped from mountstats)
+PREDICTOR_INPUT_FEATURES = [
+    "rtt_read_ms",           # 0  normalized read round-trip time
+    "rtt_write_ms",          # 1  normalized write RTT
+    "read_ops_per_sec",      # 2
+    "write_ops_per_sec",     # 3
+    "read_throughput_mbps",  # 4
+    "write_throughput_mbps", # 5
+    "retransmit_rate",       # 6  retransmits / total RPC calls
+    "error_rate",            # 7  timeouts / total ops
+    "queue_depth",           # 8  sum of bklog_u across mounts
+    "connection_count",      # 9  active NFS TCP connections
+    "cache_hit_ratio",       # 10 lookup_ops / getattr_ops proxy
+    "storage_used_frac",     # 11 mean NFS mount fill fraction
+    "getattr_ops_per_sec",   # 12
+    "lookup_ops_per_sec",    # 13
+    "time_of_day_sin",       # 14 sin(2π·hour/24) — cyclical time-of-day encoding
+    "time_of_day_cos",       # 15 cos(2π·hour/24) — pairs with index 14
+]
+
 # ─── VAE Anomaly Detector ────────────────────────────────────────────────────
 VAE_INPUT_DIM = 11               # NFS telemetry dimensions
 VAE_LATENT_DIM = 8

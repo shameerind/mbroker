@@ -18,6 +18,27 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 log = logging.getLogger(__name__)
 
 
+def load_or_collect_sequences(
+    env: OverlaySandboxEnv,
+    num_sequences: int = 500,
+    seq_len: int = 50,
+    data_dir: str | None = None,
+) -> tuple:
+    """Load World Model sequences from disk or collect them from the environment.
+
+    Checks for ``<data_dir>/wm_sequences.npz`` (written by ``collect_data.py``).
+    Falls back to synthetic rollouts when the file is absent.
+    """
+    npz_path = os.path.join(data_dir, "wm_sequences.npz") if data_dir else None
+    if npz_path and os.path.exists(npz_path):
+        log.info("Loading World Model sequences from %s", npz_path)
+        d = np.load(npz_path)
+        return d["observations"], d["actions"], d["rewards"], d["continues"]
+
+    log.info("Collecting synthetic World Model sequences...")
+    return collect_sequences(env, num_sequences, seq_len)
+
+
 def collect_sequences(
     env: OverlaySandboxEnv, num_sequences: int = 500, seq_len: int = 50
 ) -> tuple:
@@ -54,13 +75,22 @@ def train_world_model(
     batch_size: int = 32,
     seq_len: int = 50,
     save_dir: str = ".",
+    data_dir: str | None = None,
 ) -> None:
-    """Train the world model on collected trajectory data."""
+    """Train the world model on collected trajectory data.
+
+    Args:
+        data_dir: Directory containing ``wm_sequences.npz`` produced by
+                  ``collect_data.py``.  When provided, real Linux-collected
+                  trajectories are used; otherwise synthetic rollouts are run.
+    """
     env = OverlaySandboxEnv()
 
-    log.info("Collecting training sequences...")
-    obs, actions, rewards, continues = collect_sequences(env, num_sequences=1000, seq_len=seq_len)
-    log.info("Collected %d sequences of length %d", len(obs), seq_len)
+    log.info("Loading / collecting training sequences...")
+    obs, actions, rewards, continues = load_or_collect_sequences(
+        env, num_sequences=1000, seq_len=seq_len, data_dir=data_dir
+    )
+    log.info("Training on %d sequences of length %d", len(obs), seq_len)
 
     model = WorldModel(obs_dim=env.state_dim, action_dim=env.action_dim)
     optimizer = optim.Adam(model.parameters(), lr=WM_LEARNING_RATE)
@@ -110,5 +140,7 @@ if __name__ == "__main__":
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--seq-len", type=int, default=50)
     parser.add_argument("--save-dir", default=".")
+    parser.add_argument("--data-dir", default=None,
+                        help="Directory with wm_sequences.npz from collect_data.py")
     args = parser.parse_args()
-    train_world_model(args.steps, args.batch_size, args.seq_len, args.save_dir)
+    train_world_model(args.steps, args.batch_size, args.seq_len, args.save_dir, args.data_dir)
