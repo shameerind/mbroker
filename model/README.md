@@ -43,6 +43,9 @@ pip install -r requirements.txt
 ### Train all models
 
 ```bash
+# One-command pipeline (collect + train all NFS models)
+scripts/run_nfs_data_and_train.sh --snapshots 10000 --data-dir data --save-dir weights
+
 # NFS models
 # Without collected data
 PYTHONPATH=. python3 -m model.train

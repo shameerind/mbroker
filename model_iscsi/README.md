@@ -82,6 +82,9 @@ pip install -r requirements.txt
 ### Train all models
 
 ```bash
+# One-command pipeline (collect + train all iSCSI models)
+scripts/run_iscsi_data_and_train.sh --snapshots 10000 --data-dir data --save-dir weights
+
 # iscsi models
 # Without collected data (uses synthetic environments)
 PYTHONPATH=. python3 -m model_iscsi.train_cvae        --epochs 100  --save-dir weights/
