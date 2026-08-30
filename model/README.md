@@ -43,11 +43,20 @@ pip install -r requirements.txt
 ### Train all models
 
 ```bash
-# From the repo root:
-python -m model.train                # LSTM-Transformer predictor → best_model.pt
-python -m model.run_vae              # VAE anomaly detector → vae_weights.h5
-python -m model.run_dqn              # DQN policy optimizer → dqn_weights.h5
-python -m model.run_server_selector  # Server selector → selector_weights.h5
+# NFS models
+# Without collected data
+PYTHONPATH=. python3 -m model.train
+PYTHONPATH=. python3 -m model.run_vae
+PYTHONPATH=. python3 -m model.run_dqn
+PYTHONPATH=. python3 -m model.run_server_selector
+
+# With real Linux-collected data
+PYTHONPATH=. python3 -m model.collect_data --output-dir data/ --snapshots 10000
+PYTHONPATH=. python3 -m model.train               --data-dir data/
+PYTHONPATH=. python3 -m model.run_vae             --data-dir data/
+PYTHONPATH=. python3 -m model.run_dqn             --data-dir data/
+PYTHONPATH=. python3 -m model.run_server_selector --data-dir data/
+
 ```
 
 ### Start inference server (production)

@@ -79,6 +79,7 @@ def train_cvae(
         log.info("Anomaly detection rate: %.2f%%", detection_rate * 100)
 
     # Save weights and threshold
+    os.makedirs(save_dir or ".", exist_ok=True)
     weights_path = os.path.join(save_dir, CVAE_WEIGHTS_FILE)
     threshold_path = os.path.join(save_dir, CVAE_THRESHOLD_FILE)
 

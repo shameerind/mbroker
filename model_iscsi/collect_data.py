@@ -377,11 +377,12 @@ def collect_iscsi_telemetry_sample(
     # Infer from mount options: if any overlay mount uses override_uid or
     # has a uid mismatch (upper dir owned by different user), set flags.
     has_override_uid = any("override_uid" in m["options"] for m in overlay_mounts)
-    uid_mismatch = any(
-        os.stat(m["options"].split("upperdir=")[1].split(",")[0]).st_uid != os.getuid()
-        for m in overlay_mounts
-        if "upperdir=" in m["options"]
-    ) if overlay_mounts else False
+    def _uid_mismatch(m):
+        try:
+            return os.stat(m["options"].split("upperdir=")[1].split(",")[0]).st_uid != os.getuid()
+        except (OSError, IndexError):
+            return False
+    uid_mismatch = any(_uid_mismatch(m) for m in overlay_mounts if "upperdir=" in m["options"]) if overlay_mounts else False
 
     condition = np.array([
         float(has_override_uid),

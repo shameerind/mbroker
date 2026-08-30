@@ -82,10 +82,19 @@ pip install -r requirements.txt
 ### Train all models
 
 ```bash
-python -m model_iscsi.train_cvae --epochs 100 --save-dir model_iscsi/
-python -m model_iscsi.train_mappo --steps 200000 --save-dir model_iscsi/
-python -m model_iscsi.train_gat --episodes 5000 --save-dir model_iscsi/
-python -m model_iscsi.train_world_model --steps 50000 --save-dir model_iscsi/
+# iscsi models
+# Without collected data (uses synthetic environments)
+PYTHONPATH=. python3 -m model_iscsi.train_cvae        --epochs 100  --save-dir weights/
+PYTHONPATH=. python3 -m model_iscsi.train_gat         --episodes 5000 --save-dir weights/
+PYTHONPATH=. python3 -m model_iscsi.train_world_model --steps 50000 --save-dir weights/
+PYTHONPATH=. python3 -m model_iscsi.train_mappo       --steps 200000 --save-dir weights/
+
+# With real Linux-collected data (run collect_data.py first)
+PYTHONPATH=. python3 -m model_iscsi.collect_data --output-dir data/ --snapshots 10000
+PYTHONPATH=. python3 -m model_iscsi.train_cvae        --data-dir data/ --save-dir weights/
+PYTHONPATH=. python3 -m model_iscsi.train_gat         --data-dir data/ --save-dir weights/
+PYTHONPATH=. python3 -m model_iscsi.train_world_model --data-dir data/ --save-dir weights/
+
 ```
 
 ### Start inference server
